@@ -34,7 +34,10 @@ final class Navigator {
                         self.busy = false; completion(.failure(NavigationError.changed)); return
                     }
                     let app = AXUIElementCreateApplication(finder.processIdentifier)
-                    guard let focused = axElement(app,kAXFocusedWindowAttribute),CFEqual(focused,target.window),axSheets(focused).isEmpty else {
+                    // Finder can replace an AX window object after a tab/focus
+                    // transition. Validate the stable Finder window ID in the
+                    // Apple Event queue immediately before changing its target.
+                    guard let focused = axElement(app,kAXFocusedWindowAttribute),axSheets(focused).isEmpty else {
                         self.busy = false; completion(.failure(NavigationError.changed)); return
                     }
                     if case .server(let url) = destination {

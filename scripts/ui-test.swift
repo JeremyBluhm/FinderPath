@@ -43,7 +43,9 @@ NSWorkspace.shared.open(fixture)
 wait("dedicated Finder window opened") {windows().count == before+1}
 wait("the uniquely named fixture window is ready") {windows().contains{attribute($0,kAXTitleAttribute) as? String == fixture.lastPathComponent}}
 let testWindow=windows().first{attribute($0,kAXTitleAttribute) as? String == fixture.lastPathComponent}!
-fixtureFailureCleanup = { if let close=attribute(testWindow,kAXCloseButtonAttribute) {AXUIElementPerformAction(close as! AXUIElement,kAXPressAction as CFString)} }
+fixtureFailureCleanup = {
+    if ProcessInfo.processInfo.environment["FINDERPATH_KEEP_TEST_WINDOW"] != "1",let close=attribute(testWindow,kAXCloseButtonAttribute) {AXUIElementPerformAction(close as! AXUIElement,kAXPressAction as CFString)}
+}
 let total=windows().count
 func editor()->AXUIElement? {
     for window in attribute(appAX,kAXWindowsAttribute) as? [AXUIElement] ?? [] {
@@ -58,6 +60,15 @@ func begin(){
 }
 let clipboard=NSPasteboard.general
 let savedItems:[[(NSPasteboard.PasteboardType,Data)]]=(clipboard.pasteboardItems ?? []).map{item in item.types.compactMap{type in item.data(forType:type).map{(type,$0)}}}
+func restoreClipboardIfOwned() {
+    guard let text=clipboard.string(forType:.string),text.hasPrefix(fixture.path) || text.hasPrefix(fixture.absoluteString) else {return}
+    clipboard.clearContents()
+    clipboard.writeObjects(savedItems.map { values -> NSPasteboardItem in
+        let item=NSPasteboardItem();for(type,data) in values{item.setData(data,forType:type)};return item
+    })
+}
+let closeFailedWindow=fixtureFailureCleanup
+fixtureFailureCleanup = {restoreClipboardIfOwned();closeFailedWindow()}
 func paste(_ text:String) {
     clipboard.clearContents();clipboard.setString(text,forType:.string)
     key(9,flags:.maskCommand,pid:pathApp.processIdentifier)
@@ -66,7 +77,7 @@ func paste(_ text:String) {
 func submit(_ text:String,title:String) {
     begin();paste(text);key(36,pid:pathApp.processIdentifier)
     wait("Enter navigates existing window to \(title)"){attribute(testWindow,kAXTitleAttribute) as? String == title}
-    check(windows().count == total,"navigation creates no extra Finder window")
+    wait("navigation creates no extra Finder window"){windows().count == total}
 }
 wait("Finder remains frontmost"){NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"}
 wait("bar is attached to the newly opened folder",seconds:5) {
@@ -83,12 +94,17 @@ key(0,flags:.maskCommand,pid:pathApp.processIdentifier)
 check(editor().flatMap{attribute($0,kAXSelectedTextAttribute) as? String} == child.path,"Cmd+A selects entire edited path")
 key(36,pid:pathApp.processIdentifier)
 wait("Unicode and spaces navigate"){attribute(testWindow,kAXTitleAttribute) as? String == child.lastPathComponent}
-check(windows().count == total,"valid path stays in same window")
+wait("valid path stays in same window"){windows().count == total}
 submit("Unterordner",title:nested.lastPathComponent)
 submit("..",title:child.lastPathComponent)
 submit(file.absoluteString,title:child.lastPathComponent)
 wait("file is selected in Finder") {
-    find(testWindow,where:{attribute($0,kAXRoleAttribute) as? String == kAXStaticTextRole && attribute($0,kAXValueAttribute) as? String == file.lastPathComponent}) != nil
+    // Verify Finder's actual selection, independent of hidden filename extensions
+    // and the AX subtree used by the current Finder view.
+    let script = NSAppleScript(source:"tell application \"Finder\" to get POSIX path of (item 1 of (get selection) as alias)")!
+    var error: NSDictionary?
+    let reply = script.executeAndReturnError(&error)
+    return error == nil && reply.stringValue == file.path
 }
 begin();paste(fixture.path+"/")
 RunLoop.current.run(until:Date().addingTimeInterval(0.25))
@@ -141,9 +157,5 @@ key(53,pid:pathApp.processIdentifier)
 if let close=attribute(testWindow,kAXCloseButtonAttribute) {AXUIElementPerformAction(close as! AXUIElement,kAXPressAction as CFString)}
 wait("test window closed; original windows preserved"){windows().count == before}
 // Restore clipboard only if it still contains our last fixture path.
-if clipboard.string(forType:.string) == fixture.path+"/does-not-exist" {
-    clipboard.clearContents()
-    let items=savedItems.map{values -> NSPasteboardItem in let item=NSPasteboardItem();for(type,data) in values{item.setData(data,forType:type)};return item}
-    clipboard.writeObjects(items)
-}
+restoreClipboardIfOwned()
 print("ALL UI REGRESSIONS PASSED")

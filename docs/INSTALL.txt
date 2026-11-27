@@ -1,0 +1,34 @@
+FinderPath 1.0.1 — A native address bar for the original macOS Finder
+
+1. Drag FinderPath.app to Applications.
+2. Open FinderPath from Applications.
+3. If macOS blocks the first launch, open System Settings > Privacy & Security
+   and choose Open Anyway for FinderPath. This free build is ad-hoc signed
+   and is not notarized by Apple. Do not disable Gatekeeper or SIP.
+4. Allow Accessibility and Automation > Finder when FinderPath explains them.
+5. Open Finder, press Command-L, paste a path, and press Return.
+
+Requires an Apple silicon Mac and macOS 13 or later.
+Practical testing: macOS 26.6.2. Earlier versions have not been tested.
+
+FinderPath uses a separate native panel. A small delay while dragging can
+remain because Finder and FinderPath are separate processes. The interactive
+bar follows the focused Finder window. Other windows retain Finder's path bar.
+
+Deutsch
+1. FinderPath.app in den Ordner Programme ziehen und dort öffnen.
+2. Falls macOS die erste Öffnung blockiert: Systemeinstellungen > Datenschutz
+   & Sicherheit > Dennoch öffnen. Die App ist nicht von Apple notarisiert.
+3. Bedienungshilfen und Automation > Finder freigeben.
+4. Im Finder Command-L drücken, einen Pfad einfügen, Enter drücken.
+
+Uninstall / Deinstallieren
+Use Uninstall in the FinderPath menu or quit the app, disable its login item
+in System Settings if enabled, then move FinderPath.app to the Trash.
+
+Source, license, build instructions, limitations and issue tracker:
+https://github.com/JeremyBluhm/FinderPath
+https://jeremybluhm.github.io/FinderPath/
+
+Free software under the MIT license. Independent project, not affiliated
+with Apple. Finder and macOS are trademarks of Apple Inc.

@@ -82,6 +82,9 @@ final class FinderBridge {
     func navigate(windowID:Int,folder:URL,file:URL?,completion:@escaping (Result<Void,Error>) -> Void) {
         queue.async {
             let result = Result { () -> Void in
+                let front = self.object("brow",form:OSType(formAbsolutePosition),key:NSAppleEventDescriptor(int32:1))
+                let frontID = try self.send(OSType(kAEGetData),direct:self.property("ID  ",of:front)).int32Value
+                guard frontID == Int32(windowID) else { throw NavigationError.changed }
                 _ = try self.send(OSType(kAESetData),direct:self.property("fvtg",of:self.window(windowID)),value:NSAppleEventDescriptor(fileURL:folder))
                 if let file {
                     let front = self.object("brow",form:OSType(formAbsolutePosition),key:NSAppleEventDescriptor(int32:1))

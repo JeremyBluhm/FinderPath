@@ -48,6 +48,7 @@ final class FinderMonitor: NSObject {
     private(set) var finderIsActive = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
     var isEditing: (() -> Bool)?
     var onGeometry: ((FinderSnapshot) -> Void)?
+    weak var movementWindow: NSWindow?
     private var movementSeed: FinderSnapshot?
     private var movementTimer: Timer?
     private var movementLink: AnyObject?
@@ -127,8 +128,11 @@ final class FinderMonitor: NSObject {
         movementSeed = snapshot; revision += 1; pending?.cancel()
         onGeometry?(snapshot)
         if #available(macOS 14.0, *), let screen = NSScreen.screens.first(where: { $0.frame.intersects(appKitFrame(snapshot.frame)) }) {
-            let link = screen.displayLink(target:self,selector:#selector(trackMovement))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum:30,maximum:60,preferred:60)
+            // The window display link automatically follows display changes during
+            // a drag. Match ProMotion/high-refresh displays instead of capping at 60.
+            let link = movementWindow?.displayLink(target:self,selector:#selector(trackMovement)) ?? screen.displayLink(target:self,selector:#selector(trackMovement))
+            let rate = Float(NSScreen.screens.map(\.maximumFramesPerSecond).max() ?? 60)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum:30,maximum:rate,preferred:rate)
             link.add(to:.main,forMode:.common); movementLink = link
         } else {
             let timer = Timer(timeInterval:1.0/60,repeats:true) { [weak self] _ in self?.trackMovement() }

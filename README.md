@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JeremyBluhm/FinderPath/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/JeremyBluhm/FinderPath/releases/latest/download/FinderPath.dmg"><b>Download DMG</b></a> &nbsp;·&nbsp;
+  <a href="https://jeremybluhm.github.io/FinderPath/">Website & interactive demo</a> &nbsp;·&nbsp;
   <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#use-it">Use it</a> &nbsp;·&nbsp;
   <a href="#permissions">Permissions</a> &nbsp;·&nbsp;
@@ -65,7 +66,7 @@ Signing uses a local Apple Development or Developer ID identity if one exists, o
 
 ### Option B: prebuilt app
 
-Each [release](https://github.com/JeremyBluhm/FinderPath/releases/latest) contains `FinderPath-macOS-arm64.zip`, a source archive and `SHA256SUMS`. They are built by [GitHub Actions](.github/workflows/release.yml) from the tagged commit, and the build log is public.
+**[Download FinderPath.dmg](https://github.com/JeremyBluhm/FinderPath/releases/latest/download/FinderPath.dmg)**, open it, and drag FinderPath into Applications. The [release](https://github.com/JeremyBluhm/FinderPath/releases/latest) also contains a ZIP, source archive and `SHA256SUMS`. Version 1.0.1 was built and verified locally from the tagged source; the [release workflow](.github/workflows/release.yml) packages the same assets for future tags. This is an Apple silicon build.
 
 ```sh
 shasum -a 256 -c SHA256SUMS --ignore-missing
@@ -104,7 +105,7 @@ Public Apple APIs do not allow adding a real text field to Finder's toolbar or a
 - **FinderMonitor**: `AXObserver` and `NSWorkspace` events for window, focus, app, display and Space changes.
 - **FinderBridge**: typed Apple Events based on Finder's scripting dictionary, on a serial queue with a timeout, addressed to a concrete Finder window. No AppleScript string building, no shell navigation.
 - **AddressBar**: a non-activating `NSPanel` with native text input, breadcrumb buttons, a suggestion table, SF Symbols and system colors. Finder stays the active app.
-- **Movement**: while a window moves, only cached geometry and WindowServer positions are used, with a display link capped at 60 Hz that stops afterwards. There is no polling timer in normal idle.
+- **Movement**: while a window moves, only cached geometry and WindowServer positions are used. A window-bound display link requests the connected displays' maximum refresh rate and follows display changes; it stops afterwards. There is no polling timer in normal idle. Finder and the panel are separate processes, so a small tracking delay can remain; public APIs do not offer an atomic cross-process window attachment.
 
 If FinderPath cannot find a safe spot, for example for minimized windows, virtual locations without a file URL or unclear window matches, it hides the bar instead of guessing. Design notes with Apple sources and a review of comparable open-source projects are in [docs/RESEARCH.md](docs/RESEARCH.md) (German).
 
@@ -147,7 +148,7 @@ Finder settings and your files are never changed. macOS manages the privacy perm
 
 ```sh
 swift test                                   # unit tests for path parsing, breadcrumbs and completion
-./scripts/build.sh && ./scripts/package.sh   # app ZIP, source archive and SHA256SUMS in build/
+./scripts/build.sh && ./scripts/package.sh   # DMG, app ZIP, source archive and SHA256SUMS in build/
 ```
 
 The UI checks in `scripts/` (`ui-test.swift`, `window-test.swift`, `mouse-test.swift`, …) open and drive **their own Finder test window** with real keyboard and mouse events. Run them only when you are not using the Mac at the same time, and always pass a new, not yet existing fixture path such as `/tmp/FinderPath-Test-unique`. `restart-test.swift` restarts Finder on purpose. `python3 scripts/measure.py --seconds 30` samples CPU and memory. The app icon is generated with `swift scripts/icon.swift` and `iconutil`.

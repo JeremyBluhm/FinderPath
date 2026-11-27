@@ -69,18 +69,38 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
         field.isHidden = true; field.isBordered = false; field.drawsBackground = false; field.focusRingType = .none
         field.font = .systemFont(ofSize: 13); field.delegate = self
         field.lineBreakMode = .byTruncatingHead; field.usesSingleLineMode = true
+        field.cell?.isScrollable = true; field.cell?.wraps = false
         field.setAccessibilityLabel("Dateipfad"); field.setAccessibilityHelp("Pfad eingeben, Enter zum Öffnen, Escape zum Abbrechen, Tab zur Vervollständigung.")
         surface.addSubview(field)
         arrow.image = NSImage(systemSymbolName: "clock.arrow.circlepath", accessibilityDescription: "Zuletzt besucht")
         arrow.bezelStyle = .recessed; arrow.isBordered = false; arrow.target = self; arrow.action = #selector(showRecent)
         surface.addSubview(arrow)
+        // Let AppKit choose the text cell's actual height. A fixed 22-point frame
+        // clips the field editor on newer macOS versions and smaller path strips.
+        for view in [crumbs, field, arrow] { view.translatesAutoresizingMaskIntoConstraints = false }
+        NSLayoutConstraint.activate([
+            crumbs.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 9),
+            crumbs.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -35),
+            crumbs.centerYAnchor.constraint(equalTo: surface.centerYAnchor),
+            field.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 11),
+            field.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -34),
+            field.centerYAnchor.constraint(equalTo: surface.centerYAnchor),
+            arrow.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -5),
+            arrow.centerYAnchor.constraint(equalTo: surface.centerYAnchor),
+            arrow.widthAnchor.constraint(equalToConstant: 24),
+            arrow.heightAnchor.constraint(equalToConstant: 24)
+        ])
         errorLabel.font = .systemFont(ofSize: 11); errorLabel.textColor = .secondaryLabelColor; errorLabel.isHidden = true
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("path")); table.addTableColumn(column)
-        table.headerView = nil; table.rowHeight = 28; table.intercellSpacing = NSSize(width: 0, height: 0)
+        table.headerView = nil; table.style = .plain; table.rowSizeStyle = .custom
+        table.usesAutomaticRowHeights = false; table.rowHeight = 32
+        table.intercellSpacing = NSSize(width: 0, height: 0)
+        table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         table.dataSource = self; table.delegate = self; table.target = self; table.action = #selector(chooseSuggestion)
         table.backgroundColor = .clear; table.selectionHighlightStyle = .regular
         table.setAccessibilityLabel("Pfadvorschläge")
         scroll.documentView = table; scroll.hasVerticalScroller = false; scroll.drawsBackground = false
+        scroll.automaticallyAdjustsContentInsets = false; scroll.contentInsets = .init()
         let background = NSVisualEffectView(); background.material = .popover; background.state = .active
         background.wantsLayer = true; background.layer?.cornerRadius = 9; background.layer?.masksToBounds = true
         suggestionPanel.contentView = background; background.addSubview(scroll); background.addSubview(errorLabel)
@@ -89,7 +109,7 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
     func update(_ value: FinderSnapshot?) {
         guard let value else { hide(); return }
-        if let old = snapshot, !CFEqual(old.window, value.window) { endEditing(restoreFinderFocus:false) }
+        if let old = snapshot, !CFEqual(old.window, value.window) { endEditing() }
         snapshot = value
         let frame = appKitFrame(value.anchor)
         if panel.frame != frame { panel.setFrame(frame, display: true); if editing { hideSuggestions() } }
@@ -128,10 +148,7 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
         surface.layer?.mask = finderContour
     }
     private func layout() {
-        let b = surface.bounds
-        crumbs.frame = NSRect(x: 9, y: 0, width: max(0,b.width-44), height: b.height)
-        field.frame = NSRect(x: 11, y: max(0,(b.height-22)/2), width: max(20,b.width-45), height: 22)
-        arrow.frame = NSRect(x: b.width-29, y: (b.height-24)/2, width: 24, height: 24)
+        surface.layoutSubtreeIfNeeded()
     }
     private func rebuildCrumbs() {
         for view in crumbs.arrangedSubviews { crumbs.removeArrangedSubview(view); view.removeFromSuperview() }
@@ -176,21 +193,19 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
             self.field.selectText(nil)
         }
     }
-    func endEditing(restoreFinderFocus: Bool = true) {
+    func endEditing() {
         let hadKeyFocus = panel.isKeyWindow
         editing = false; completionGeneration += 1; completionQueue.cancelAllOperations()
         field.isHidden = true; crumbs.isHidden = false; suggestions = []; table.reloadData(); hideSuggestions()
         if hadKeyFocus {
             panel.makeFirstResponder(nil); panel.resignKey()
-            if restoreFinderFocus,NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder",let target = snapshot?.window {
-                AXUIElementSetAttributeValue(target,kAXMainAttribute as CFString,kCFBooleanTrue)
-                AXUIElementPerformAction(target,kAXRaiseAction as CFString)
-            }
+            // AppKit returns key focus to Finder. Raising a saved AX object here
+            // can switch tabs/windows if Finder replaced that object meanwhile.
         }
         rebuildCrumbs()
     }
-    func hide() { endEditing(restoreFinderFocus:false); panel.orderOut(nil); snapshot = nil }
-    func windowDidResignKey(_ notification: Notification) { if editing { endEditing(restoreFinderFocus:false) } }
+    func hide() { endEditing(); panel.orderOut(nil); snapshot = nil }
+    func windowDidResignKey(_ notification: Notification) { if editing { endEditing() } }
     func showError(_ message: String) {
         guard snapshot != nil, panel.isVisible, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" else { return }
         if !editing { beginEditing() }
@@ -214,7 +229,7 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
             DispatchQueue.main.async {
                 guard let self, self.editing, self.completionGeneration == generation else { return }
                 self.suggestions = values; self.table.reloadData(); self.table.deselectAll(nil)
-                if !values.isEmpty { self.scroll.isHidden = false; self.errorLabel.isHidden = true; self.showPopup(height: CGFloat(values.count*28+8)) }
+                if !values.isEmpty { self.scroll.isHidden = false; self.errorLabel.isHidden = true; self.showPopup(height: CGFloat(values.count)*self.table.rowHeight+8) }
             }
         }
         completionQueue.addOperation(operation)
@@ -261,14 +276,23 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard suggestions.indices.contains(row) else { return nil }
         let item = suggestions[row]
-        let cell = NSTableCellView(frame: NSRect(x:0,y:0,width:tableView.bounds.width,height:28))
-        let icon = NSImageView(frame:NSRect(x:8,y:6,width:16,height:16))
+        let cell = NSTableCellView()
+        let icon = NSImageView()
         // System symbol lookup is bounded; do not ask Workspace for remote file icons.
         icon.image = NSImage(systemSymbolName:item.directory ? "folder.fill" : "doc", accessibilityDescription:nil)
         icon.contentTintColor = item.directory ? .systemBlue : .secondaryLabelColor
         let text = NSTextField(labelWithString:item.url.lastPathComponent+(item.directory ? "/" : ""))
-        text.font = .systemFont(ofSize:13); text.frame = NSRect(x:32,y:5,width:tableView.bounds.width-42,height:19); text.lineBreakMode = .byTruncatingMiddle
+        text.font = .systemFont(ofSize:13); text.lineBreakMode = .byTruncatingMiddle
         cell.addSubview(icon); cell.addSubview(text); cell.textField = text; cell.imageView = icon
+        icon.translatesAutoresizingMaskIntoConstraints = false; text.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 9),
+            icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 16), icon.heightAnchor.constraint(equalToConstant: 16),
+            text.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+            text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -10),
+            text.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+        ])
         return cell
     }
     @objc private func crumbClicked(_ sender: CrumbButton) { if let url = sender.url { submit(url.path) } }

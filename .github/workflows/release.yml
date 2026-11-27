@@ -35,6 +35,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" \
+            build/FinderPath.dmg \
             build/FinderPath-macOS-arm64.zip \
             build/FinderPath-source.tar.gz \
             build/SHA256SUMS \

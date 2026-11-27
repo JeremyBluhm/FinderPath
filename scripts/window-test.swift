@@ -64,6 +64,7 @@ finder.activate(options:[]);wait("Finder actually becomes active again"){NSWorks
 wait("Finder activation restores correct bar",seconds:5){aligned() && ownOnscreen()}
 // Finder tab lifecycle, including a potentially virtual default tab.
 key(17,flags:.maskCommand)
+RunLoop.current.run(until:Date().addingTimeInterval(0.6))
 wait("new tab keeps an address bar"){bar() != nil && ownOnscreen()}
 key(37,flags:.maskCommand)
 wait("Cmd+L also works in a new tab"){

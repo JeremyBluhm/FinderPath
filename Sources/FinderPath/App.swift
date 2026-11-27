@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recents = (UserDefaults.standard.stringArray(forKey:"recentPaths") ?? []).compactMap { URL(fileURLWithPath:$0,isDirectory:true) }
         monitor.forceShelf = UserDefaults.standard.bool(forKey:"forceShelf")
         monitor.isEditing = { [weak self] in self?.bar.isEditingAddress == true }
+        monitor.movementWindow = bar.panel
         monitor.onGeometry = { [weak self] value in self?.bar.updateGeometry(value) }
         monitor.onChange = { [weak self] snapshot in
             guard let self else { return }
