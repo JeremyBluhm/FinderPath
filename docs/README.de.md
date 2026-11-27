@@ -30,6 +30,14 @@ Unterstützt sind absolute und relative Unix-Pfade, `~`, Leerzeichen, Unicode, l
 
 FinderPath selbst fordert **keine Bildschirmaufnahme, Festplattenvollzugriff, Eingabeüberwachung oder Administratorrechte** an. Screenshot-Werkzeuge in den Entwicklungstests benötigen ihre eigenen Rechte. Für geschützte Verzeichnisse gelten weiterhin die normalen Dateizugriffsrechte von macOS.
 
+## Fertige App aus den Releases
+
+Unter [Releases](https://github.com/JeremyBluhm/FinderPath/releases/latest) liegt eine von GitHub Actions aus dem getaggten Quellstand gebaute App für Apple Silicon (`FinderPath-macOS-arm64.zip`) samt `SHA256SUMS`. Sie ist **ad-hoc signiert und nicht notarisiert**. macOS blockiert deshalb den ersten Start; unter Systemeinstellungen → Datenschutz & Sicherheit lässt sie sich mit „Dennoch öffnen“ freigeben. Wer das nicht möchte, baut die App wie unten beschrieben selbst.
+
+```sh
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
 ## Build und Installation
 
 Voraussetzungen: macOS 13+, Xcode bzw. passende Apple Command Line Tools. Lokal gebaut und geprüft auf **macOS 26.6.2 (25G83), arm64, Swift 6.3.1**. Frühere macOS-Versionen sind nicht praktisch geprüft. Das Package lässt sich in Xcode öffnen.

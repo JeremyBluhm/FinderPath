@@ -3,11 +3,16 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/JeremyBluhm/FinderPath/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#use-it">Use it</a> &nbsp;·&nbsp;
   <a href="#permissions">Permissions</a> &nbsp;·&nbsp;
   <a href="#known-limitations">Limitations</a> &nbsp;·&nbsp;
   <a href="docs/README.de.md">Deutsch</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/JeremyBluhm/FinderPath/actions/workflows/ci.yml"><img src="https://github.com/JeremyBluhm/FinderPath/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 </p>
 
 **Press ⌘L in Finder, paste a path, hit Return.** FinderPath gives the Finder you already use a keyboard-first address bar. It shows clickable breadcrumbs, turns into a text field when you need one, completes local folder names and, when you paste a file path, opens the folder with that file selected. No replacement file manager, no extra windows.
@@ -43,7 +48,7 @@ Finder can show a path bar and has *Go to Folder* (⇧⌘G), but there is no add
 
 Requirements: macOS 13 or later. Built and tested on **macOS 26.6.2 (25G83), Apple silicon, Swift 6.3.1**. Earlier macOS versions are not tested in practice.
 
-### Build from source
+### Option A: build from source (recommended)
 
 You need Xcode or the Apple Command Line Tools. There are no downloaded binary dependencies.
 
@@ -57,6 +62,17 @@ cd FinderPath
 `install.sh` accepts another target folder, e.g. `./scripts/install.sh "$HOME/Applications"`. It only replaces an app with the bundle ID `de.local.FinderPath`, quits the running copy and keeps the previous version in `build/previous-installation/`.
 
 Signing uses a local Apple Development or Developer ID identity if one exists, otherwise free ad-hoc signing. Pick one with `FINDERPATH_SIGN_IDENTITY`, or force ad-hoc with `FINDERPATH_SIGN_IDENTITY=-`. Keep the same identity and install location so macOS keeps your privacy permissions; ad-hoc rebuilds may ask again. No paid developer account is needed.
+
+### Option B: prebuilt app
+
+Each [release](https://github.com/JeremyBluhm/FinderPath/releases/latest) contains `FinderPath-macOS-arm64.zip`, a source archive and `SHA256SUMS`. They are built by [GitHub Actions](.github/workflows/release.yml) from the tagged commit, and the build log is public.
+
+```sh
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
+> [!IMPORTANT]
+> The prebuilt app is **ad-hoc signed and not notarized** (there is no Apple Developer ID behind it). macOS blocks the first launch. To allow it, open **System Settings → Privacy & Security** and choose **Open Anyway** for FinderPath. Apple silicon only. If you would rather not do that, use Option A.
 
 ## Use it
 
