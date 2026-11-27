@@ -1,0 +1,64 @@
+# Tatsächlich ausgeführte Prüfungen
+
+Stand: 27. November 2026. Lokales macOS 26.6.2 (25G83), Apple Silicon, Swift 6.3.1. Keine Aussage über ungetestete Macs oder einen Vergleich mit FinderCue.
+
+## Erfolgreich beobachtet
+
+| Bereich | Ergebnis |
+|---|---|
+| Build | SwiftPM Release-Build, native arm64-App, Signaturprüfung, Installation unter /Applications |
+| Pfade | 5 XCTest-Fälle mit mehreren Assertions: absolute/relative Pfade, Tilde, Unicode, Leerzeichen, file-URLs, SMB-Parsing, ungültige Eingaben, Datei-/Ordnerunterscheidung, Breadcrumb-Vorfahren, Vorschlagsreihenfolge, versteckte Ordner, Abbruch |
+| Reale Eingabe | Eigenes Finder-Testfenster; Cmd+L, vollständige Pfadmarkierung, Cmd+C/V/A, Enter und Escape erfolgreich über echte Tastaturereignisse geprüft |
+| Navigation | Unicode-Ordner, relative Unterordner und `..`, file-URL auf eine Datei, Markierung der Datei, unveränderte Zahl der Finder-Fenster |
+| Vervollständigung | Tab, Pfeiltasten und Enter auf reale Vorschläge geprüft; separater Maus-Test mit Fokusbeibehaltung und anschließender Enter-Navigation bestanden; Verzeichnisse bevorzugt; versteckte Ordner in Core-Tests |
+| Breadcrumbs | Native AXPress-Aktion auf einen Vorfahren navigiert korrekt |
+| Ungültiges Ziel | Dezente Fehlermeldung; kein zusätzliches Finder-Fenster |
+| Fenster | Verschieben, Größenänderung, Minimieren/Wiederherstellen, App-Wechsel und Wiederaktivierung |
+| Displays | Drei angeschlossene Displays mit Skalierung 2×, 1×, 2×; geometrische Übereinstimmung mit der nativen Pfadleiste geprüft |
+| Tabs | Neuer Tab, Cmd+L darin, Schließen und Rückkehr zum vorherigen Ordner |
+| Mission Control | Über die installierte System-App tatsächlich geöffnet und im ursprünglichen Finder-Rechteck per Screenshot geprüft: keine abgelöste Leiste im Prüfbereich; Rückkehr danach erfolgreich. WindowServer meldete weiterhin ein Panel, seine Metadaten allein wurden daher nicht als Sichtbarkeitsbeweis verwendet. |
+| Vollbild | Eintritt, Ausrichtung der Leiste und Austritt mit Wiederanbindung geprüft |
+| Dateiklick/Z-Order | Nach dem Wechsel auf die Finder-gebundene Panel-Ebene: 12 native Inhaltsklicks, 120 WindowServer-Stichproben, 0 Stichproben ohne Panel oberhalb der normalen Finder-Ebene |
+| Kontinuierliche Bewegung | 90 gemessene Bewegungen: Median 0 pt, p95 etwa 5,10 pt, Maximum etwa 6,08 pt Positionsabweichung im letzten vollständigen Fenster-Testlauf |
+| Finder-Neustart | Finder tatsächlich neu gestartet, neuer PID beobachtet; FinderPath-Prozess blieb bestehen. Automatischer Erstversuch wartete zu früh auf Aktivierung und lief in einen Timeout. Nach abgeschlossenem Finder-Start und tatsächlicher Finder-Aktivierung war die Leiste ohne FinderPath-Neustart wieder vorhanden. Testskript wartet nun zusätzlich auf abgeschlossenen Start und Aktivierung. |
+| Deinstallation | Eigenen installierten Build tatsächlich beendet und in den Papierkorb gelegt; /Applications/FinderPath.app war entfernt; anschließend erfolgreich wieder installiert und Signatur geprüft |
+
+Die Rohprotokolle und Screenshots dieser Entwicklungstests sind nicht Teil des Repositorys. Die Screenshot-/UI-Werkzeuge konnten die 28–30 Punkte hohen Panels teilweise nicht als reguläre App-Fenster auswählen. Deshalb wurden ergänzend eigene AX-/CGEvent-Testskripte und auf das Finder-Testfenster begrenzte Desktop-Captures verwendet. Die Anwendung selbst benötigt dafür keine Bildschirmaufnahme-Berechtigung.
+
+## Gefundene und behobene Fehler
+
+- Leeres Completion-Präfix wurde von Foundation nicht als Treffer behandelt; Punktpräfixe gingen bei zu früher Pfadnormalisierung verloren.
+- `AXDocument` fehlt im lokalen Finder; Lesen und Navigation wurden auf typisierte Finder-Apple-Events umgestellt.
+- Normales Fensterlevel erzeugte beim Dateiklick ein Rennen mit Finder. Wiederholtes Nachsortieren verhinderte den sichtbaren Blitz nicht zuverlässig. Der finale Ansatz verwendet ein nur bei aktivem Finder sichtbares höheres Panel-Level.
+- Bewegungen führten ursprünglich vollständige AX-/Pfadabfragen aus. Jetzt werden währenddessen nur zwischengespeicherte Geometrie und WindowServer-Daten verwendet.
+- Eine eigene abgerundete Box passte nicht zur Finder-Kontur. Die eingebettete Fläche wird nun anhand der vollständigen kontinuierlichen Finder-Fensterkontur maskiert.
+- `resignKey` wurde auch ohne eigenen Key-Fokus aufgerufen; dadurch konnte ein älteres Finder-Fenster nach vorn kommen. Fokus wird jetzt nur bei tatsächlich eigenem Key-Fokus und gezielter Eingabebestätigung/-abbruch zurückgegeben.
+- Identische Fensterpositionen/-größen waren mehrdeutig. Bei mehreren Kandidaten wird die vorderste konkrete Fenster-ID über Finder aufgelöst.
+- Workspace-Aktivierung kann der eigentlichen Finder-Fokusaktualisierung vorausgehen; begrenzte Nachprüfungen fangen diesen Übergang ab.
+- Deinstallation versuchte ein nicht gefundenes Anmeldeobjekt abzumelden. Abmeldung erfolgt nun ausschließlich bei aktiviertem oder genehmigungspflichtigem Dienst.
+- Veraltete Vorschläge wurden beim Beginn neuer Eingaben nicht sofort verworfen; sie werden jetzt vor jeder neuen Anfrage entfernt.
+
+Es gab auch fehlgeschlagene Zwischenläufe. Einige standen mit diesen tatsächlichen Fehlern in Zusammenhang; andere wurden durch zwischenzeitliche App-Aktivierung bzw. parallele Benutzereingaben unterbrochen. Erfolgreiche Aussagen oben beziehen sich auf tatsächlich erfolgreiche Läufe, nicht auf bloß abgesendete UI-Aktionen.
+
+## Ressourcen
+
+- Erster Debug-Build nach vollständiger Eingabe-/Navigationssequenz: Apples `leaks` konnte mit temporärem Debug-Entitlement prüfen und meldete **0 Leaks / 0 verlorene Bytes** bei 60.561 Allokationsknoten. Physischer Footprint 25,0 MB, Peak 25,3 MB.
+- Normaler früher Release-Build nach Fenster-/Vollbildtests: physischer Footprint 22,1 MB, Peak 22,9 MB (`sample`).
+- RSS lag je nach aufgewärmten AppKit-/Systemseiten ungefähr zwischen 57 und 100 MB. RSS und physischer Footprint sind unterschiedliche Kennzahlen; das 30-MB-Ziel ist beim Footprint in diesen Messungen erreicht, beim RSS nicht.
+- Ruhiges 20-Sekunden-Intervall eines frühen aufgewärmten Builds: 0,00 s zusätzliche CPU-Zeit bei 0,01-s-Auflösung. Einflüsse von dauerhaftem Polling wurden vermieden.
+- Spätere 20-Sekunden-Messungen direkt nach Start/Neuanbindung bzw. während Arbeit am Finder lagen bei etwa 0,5–0,7 % eines CPU-Kerns. Das sind keine bestätigten Leerlaufmessungen unter 0,1 %. Sie werden nicht als solche ausgegeben.
+- Der finale Release-Build enthält kein `get-task-allow`. Der Debug-Build wurde anschließend ersetzt.
+
+Das Bewegungsmaß vergleicht WindowServer-Geometrie. Es ist keine Hochgeschwindigkeitskamera-Messung der tatsächlich präsentierten Pixel und beweist keine perfekte Frame-Synchronität. Ein einmaliger Leak-Test beweist ebenfalls keine langfristige Leak-Freiheit.
+
+- Finaler normaler Release-Sample nach weiteren Tests: physischer Footprint 23,6 MB, Peak 24,6 MB.
+- Hintergrundereignisse wurden zuletzt weiter reduziert: Finder-Tastaturmonitor und Hotkey werden bei anderer aktiver App abgemeldet; Hintergrund-AX-Ereignisse lösen keine Fensterabfragen aus.
+
+- Nach der letzten Reduktion der Hintergrundereignisse: 30,02 s aufgewärmtes Hintergrundintervall, 0,00 s zusätzliche CPU-Zeit bei 0,01-s-Auflösung; RSS 78,44 MiB. Damit ist der Messwert für dieses Intervall unter 0,1 %, ohne eine Dauer- oder Aktivnutzungsgarantie abzuleiten.
+
+- Abschließende Bereinigung: Fünf leere native Testfenster blieben nach AX-Schließen-Aktionen ohne Finder-Browsermodell zurück. Ein weiterer Finder-Neustart entfernte sie; danach meldete die Fensterinventur keine Testfenster mehr. FinderPath lief mit demselben PID weiter. Beim anschließenden Öffnen eines echten Programme-Fensters erschien die Leiste wieder, und nach Rückkehr zur vorherigen App waren 0 FinderPath-Panels auf dem Bildschirm.
+- Die Testwerkzeuge wurden anschließend auf die eindeutig benannte Fixture statt eines sofort abgefragten Fokusfensters eingegrenzt; fehlgeschlagene Eingabetests versuchen ausschließlich dieses eigene Fenster zu schließen.
+
+## Nicht vollständig abgenommen
+
+Stage Manager war ausgeschaltet und wurde nicht umkonfiguriert. Die öffentliche `canJoinAllApplications`-Option ist für das Panel gesetzt; ein praktischer Stage-Manager-Test steht aus. Beliebige Kombinationen mehrerer Spaces wurden nicht vollständig visuell geprüft. Quick Look konnte in den versuchten Läufen wegen zwischenzeitlicher Aktivierung von Chrome bzw. eines nicht erfolgreichen Services-Aufrufs des Testhosts nicht vollständig geprüft werden. Nach weiterem Nutzerbetrieb ist dafür ein isolierter Prüflauf erforderlich. Konkrete SMB-Server, externe Volumes und iCloud-Downloadzustände wurden ohne entsprechende Testdatenträger nicht live abgenommen. Der Anmeldestart und alle Terminal-/Kontextmenüvarianten sind implementiert, aber nicht in einer vollständigen Systemmatrix geprüft. Ein mehrtägiger Dauerlauf steht aus. Die Anwendung bleibt ein externes Panel und keine echte Finder-Subview.
