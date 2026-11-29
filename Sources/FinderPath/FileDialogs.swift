@@ -118,18 +118,10 @@ final class FileDialogMonitor {
         if !axSheets(panel).isEmpty || dialogDescendant(location,matching:{ axValue($0,kAXRoleAttribute) as? String == kAXMenuRole }) != nil { clear(); return }
         // Same row as Cancel/Open, starting at the content column. All controls
         // in that row are subtracted below; an unknown layout fails closed.
-        var left = contentLeft(panel, fallback:locationFrame.minX)
-        var right = cancelFrame.minX - 14
         var occupied: [CGRect] = []
         collectControls(panel, into:&occupied)
-        for control in occupied where control.maxY > cancelFrame.minY - 1 && control.minY < cancelFrame.maxY + 1 {
-            if control.minX < left && control.maxX > left { left = control.maxX+12 }
-        }
-        for control in occupied where control.maxY > cancelFrame.minY - 1 && control.minY < cancelFrame.maxY + 1 {
-            if control.minX >= left { right = min(right,control.minX-12) }
-        }
-        let anchor = CGRect(x:left,y:cancelFrame.midY-14,width:right-left,height:28)
-        guard anchor.width >= 220, frame.insetBy(dx:8,dy:8).contains(anchor) else { retryRefresh(); return }
+        guard let anchor = FileDialogLayout.pathField(panel:frame,contentLeft:contentLeft(panel,fallback:locationFrame.minX),
+                                                     cancel:cancelFrame,controls:occupied) else { retryRefresh(); return }
         let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],0) as? [[String:Any]] ?? []
         var panelPID: pid_t = 0; AXUIElementGetPid(panel,&panelPID)
         let candidates = infos.filter { info in

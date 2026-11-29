@@ -42,6 +42,13 @@ try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:tr
 let file=folder.appendingPathComponent("Prüfung ü.txt")
 try Data("Local FinderPath fixture".utf8).write(to:file)
 panel.directoryURL=fixture;panel.canChooseDirectories=false
+if CommandLine.arguments.contains("--accessory") || CommandLine.arguments.contains("--accessory-open") {
+    let accessory=NSView(frame:NSRect(x:0,y:0,width:350,height:54))
+    let checkbox=NSButton(checkboxWithTitle:"Test accessory option",target:nil,action:nil)
+    checkbox.frame=NSRect(x:12,y:14,width:300,height:24)
+    accessory.addSubview(checkbox);panel.accessoryView=accessory
+    panel.isAccessoryViewDisclosed=CommandLine.arguments.contains("--accessory-open")
+}
 window.makeKeyAndOrderFront(nil)
 panel.beginSheetModal(for:window){_ in}
 
@@ -85,6 +92,10 @@ DispatchQueue.global(qos:.userInitiated).asyncAfter(deadline:.now()+0.4) {
     let cancelFrame=frame(cancel),confirmFrame=frame(confirm)
     wait("bar shares action row without covering Cancel or Open"){
         !barFrame.intersects(cancelFrame) && !barFrame.intersects(confirmFrame) && abs(barFrame.midY-cancelFrame.midY)<2
+    }
+    if CommandLine.arguments.contains("--accessory") || CommandLine.arguments.contains("--accessory-open") {
+        let options=find(owner,matching:{attribute($0,kAXIdentifierAttribute) as? String == "OptionsButton"})!
+        wait("accessory Options button remains visible beside path field") { !barFrame.intersects(frame(options)) && barFrame.minX > frame(options).maxX }
     }
     func enter(_ path:String) {
         key(37,flags:.maskCommand)

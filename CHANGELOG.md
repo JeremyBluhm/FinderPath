@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the path field visible in Open panels with an Options button by selecting the largest free interval on the action row instead of discarding all space after the first control.
+
 - Add a path field to native Open panels, including browser upload choosers. Place it in verified free space beside the confirmation controls and keep the final file selection manual.
 - Detect chooser windows separately from Finder and validate their stable window identity during navigation. Accept full paths, tilde paths and local file URLs without inventing a current-directory URL.
 - Add a native chooser regression harness for folder navigation, file selection, errors and dismissal.
