@@ -31,6 +31,7 @@ Finder can show a path bar and has *Go to Folder* (⇧⌘G), but there is no add
 - **Files, too.** A path to a file opens its parent folder and selects the file.
 - **Breadcrumbs.** Click any segment to jump up. Right-click to copy a path, open a subfolder or open Terminal there.
 - **Local completion.** Tab completes, ↑/↓ and Return pick a suggestion. Folders come first; hidden entries appear when you type a leading dot.
+- **File choosers.** Native Open dialogs also get a path field, including browser upload choosers. It uses the free area beside Cancel and Open; the existing controls stay accessible. Paste a full folder or file path, `~/…` or a local `file://` URL. The final Open/Upload confirmation remains yours.
 - **Recent folders.** The clock button copies the current address or reopens recent locations. History stays in local preferences and can be turned off or cleared.
 - **Native and quiet.** Swift and AppKit, no third-party dependencies, no Electron, no WebViews, no telemetry, no update service. Works completely offline.
 
@@ -93,7 +94,7 @@ shasum -a 256 -c SHA256SUMS --ignore-missing
 
 FinderPath asks for exactly two permissions and explains both in its settings window:
 
-- **Accessibility**: to follow position, size, focus, tab and window changes of Finder windows.
+- **Accessibility**: to follow position, size, focus, tab and window changes of Finder windows and recognize native Open dialogs in the active application. Chooser navigation uses the same permission to enter the requested path in the system dialog.
 - **Automation → Finder**: to read the current folder of a specific Finder window and to set its target. On the tested macOS 26.6.2, Finder does not expose `AXDocument`, so FinderPath does not guess paths from window titles.
 
 It does **not** request Screen Recording, Full Disk Access, Input Monitoring or administrator rights. Protected folders keep their normal macOS access rules. If you declined Automation, use *Allow Finder access…* in the settings or fix it under System Settings → Privacy & Security → Automation.
@@ -114,7 +115,8 @@ If FinderPath cannot find a safe spot, for example for minimized windows, virtua
 > [!NOTE]
 > FinderPath is an external panel that follows Finder windows. It is not a true Finder subview, and perfect frame-by-frame alignment cannot be guaranteed with this architecture.
 
-- Only the **focused** Finder window gets the interactive bar; other windows keep Finder's own path bar. The panel hides when another app becomes active.
+- Only the **focused** Finder window gets the interactive Finder bar; other windows keep Finder's own path bar. That bar hides when another app becomes active; recognized native Open dialogs use their own path field.
+- Native Open dialogs are detected separately in the active application. They do not publish a reliable full current-folder URL, so their field starts empty and accepts full paths, `~/…` and local `file://` URLs rather than guessing a relative base. Custom file pickers and Save dialogs are not supported. If the chooser has no safe free area, the bar stays hidden.
 - **Not fully verified:** Stage Manager (it was switched off during testing), Quick Look in every state, arbitrary multi-Space setups, every Finder special view, concrete SMB servers, external volumes, iCloud download states and future macOS updates.
 - Launch at login and all Terminal and context menu variants are implemented, but they have not been checked across a full system matrix. A multi-day endurance run is still pending.
 - A hanging network file system cannot be hard-cancelled through Foundation. The UI stays usable, but follow-up lookups may wait until the volume responds.
@@ -151,7 +153,7 @@ swift test                                   # unit tests for path parsing, brea
 ./scripts/build.sh && ./scripts/package.sh   # DMG, app ZIP, source archive and SHA256SUMS in build/
 ```
 
-The UI checks in `scripts/` (`ui-test.swift`, `window-test.swift`, `mouse-test.swift`, …) open and drive **their own Finder test window** with real keyboard and mouse events. Run them only when you are not using the Mac at the same time, and always pass a new, not yet existing fixture path such as `/tmp/FinderPath-Test-unique`. `restart-test.swift` restarts Finder on purpose. `python3 scripts/measure.py --seconds 30` samples CPU and memory. The app icon is generated with `swift scripts/icon.swift` and `iconutil`.
+The UI checks in `scripts/` (`ui-test.swift`, `window-test.swift`, `mouse-test.swift`, …) open and drive **their own Finder test window** with real keyboard and mouse events. Run them only when you are not using the Mac at the same time, and always pass a new, not yet existing fixture path such as `/private/tmp/FinderPath-Test-unique`. `swift scripts/dialog-test.swift` creates its own native file chooser and temporary fixture; its controller runs off the main thread so the chooser can process input. `restart-test.swift` restarts Finder on purpose. `python3 scripts/measure.py --seconds 30` samples CPU and memory. The app icon is generated with `swift scripts/icon.swift` and `iconutil`.
 
 ## Privacy
 

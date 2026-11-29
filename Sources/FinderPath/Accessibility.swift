@@ -42,6 +42,11 @@ struct FinderSnapshot {
     let anchor: CGRect
     let embedded: Bool
     let virtualTitle: String?
+    var dialog: FileDialogTarget? = nil
+    var isTargetActive: Bool {
+        if let dialog { return NSWorkspace.shared.frontmostApplication?.processIdentifier == dialog.hostPID }
+        return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
+    }
 }
 final class FinderMonitor: NSObject {
     var onChange: ((FinderSnapshot?) -> Void)?

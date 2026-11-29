@@ -6,8 +6,9 @@ import os
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let monitor = FinderMonitor()
+    let dialogs = FileDialogMonitor()
     let bar = AddressBar()
-    lazy var navigator = Navigator(monitor: monitor)
+    lazy var navigator = Navigator(monitor: monitor,dialogs:dialogs)
     private var status: NSStatusItem!
     private var settings: NSWindow?
     private var permissionLabel: NSTextField?
@@ -25,17 +26,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.image = NSImage(systemSymbolName:"point.topleft.down.to.point.bottomright.curvepath",accessibilityDescription:"FinderPath")
         status.isVisible = UserDefaults.standard.bool(forKey:"showMenuBar")
-        status.button?.toolTip = "FinderPath · Finder-Adressleiste"
+        status.button?.toolTip = "FinderPath · Finder und Dateiauswahl"
         rebuildMenu()
         recents = (UserDefaults.standard.stringArray(forKey:"recentPaths") ?? []).compactMap { URL(fileURLWithPath:$0,isDirectory:true) }
         monitor.forceShelf = UserDefaults.standard.bool(forKey:"forceShelf")
         monitor.isEditing = { [weak self] in self?.bar.isEditingAddress == true }
         monitor.movementWindow = bar.panel
         monitor.onGeometry = { [weak self] value in self?.bar.updateGeometry(value) }
-        monitor.onChange = { [weak self] snapshot in
+        dialogs.onChange = { [weak self] _ in self?.updateBar() }
+        // History stores only Finder locations, never a fabricated chooser path.
+        let recordLocation: (FinderSnapshot?) -> Void = { [weak self] snapshot in
             guard let self else { return }
-            self.bar.update(snapshot)
-            self.setShortcutEnabled(snapshot != nil)
             if let url = snapshot?.url, snapshot?.virtualTitle == nil, self.lastURL != url {
                 self.lastURL = url
                 if !UserDefaults.standard.bool(forKey:"disableHistory") {
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.bar.recents = self.recents
             }
         }
+        monitor.onChange = { [weak self] snapshot in recordLocation(snapshot); self?.updateBar() }
         bar.navigate = { [weak self] input,target in
             self?.navigator.navigate(input,target:target) { result in
                 if case .failure(let error) = result { self?.bar.showError(error.localizedDescription) }
@@ -59,7 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         InstallEventHandler(GetApplicationEventTarget(),callback,1,&eventType,Unmanaged.passUnretained(self).toOpaque(),&hotKeyHandler)
         // Observe clicks only to resync after Finder tab/view changes; no timer in normal operation.
         clicksMonitor = NSEvent.addGlobalMonitorForEvents(matching:[.leftMouseDown,.leftMouseUp]) { [weak self] event in
-            guard let self,self.monitor.finderIsActive else { return }
+            guard let self else { return }
+            self.dialogs.schedule(after:0.04)
+            guard self.monitor.finderIsActive else { return }
             if event.type == .leftMouseDown, let snapshot = self.monitor.snapshot {
                 let frame = appKitFrame(snapshot.frame), point = NSEvent.mouseLocation
                 let title = NSRect(x:frame.minX,y:frame.maxY-90,width:frame.width,height:90)
@@ -75,11 +79,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.rebuildMenu()
         }
         monitor.start()
+        dialogs.start()
         if !AXIsProcessTrusted() { showSettings(nil); watchPermission() }
         if CommandLine.arguments.contains("--request-automation") { requestAutomation() }
         if CommandLine.arguments.contains("--settings") { showSettings(nil) }
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool) -> Bool { showSettings(nil); return true }
+    private func updateBar() {
+        let snapshot = dialogs.snapshot ?? monitor.snapshot
+        bar.update(snapshot?.isTargetActive == true ? snapshot : nil)
+        setShortcutEnabled(snapshot?.isTargetActive == true)
+    }
     private func buildMainMenu() {
         let menu = NSMenu()
         let appItem = NSMenuItem(); menu.addItem(appItem)
@@ -111,8 +121,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setShortcutEnabled(_ enabled: Bool) {
         if enabled && finderKeysMonitor == nil {
             finderKeysMonitor = NSEvent.addGlobalMonitorForEvents(matching:.keyUp) { [weak self] _ in
-                guard let self,self.monitor.finderIsActive else { return }
+                guard let self else { return }
                 self.monitor.schedule(after:0.04)
+                self.dialogs.schedule(after:0.04)
             }
         } else if !enabled,let finderKeysMonitor {
             NSEvent.removeMonitor(finderKeysMonitor); self.finderKeysMonitor = nil
@@ -132,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard AXIsProcessTrusted() else { return }
             timer.invalidate(); self?.permissionTimer = nil
             self?.permissionLabel?.stringValue = "✓ Zugriff erlaubt. Öffne ein Finder-Fenster."
-            self?.monitor.start(); self?.rebuildMenu()
+            self?.monitor.start(); self?.dialogs.start(); self?.rebuildMenu()
         }
         permissionTimer?.tolerance = 0.3
     }
@@ -147,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let title = NSTextField(labelWithString:"Ein direkter Weg im Finder."); title.font = .systemFont(ofSize:23,weight:.semibold); stack.addArrangedSubview(title)
         let detail = NSTextField(wrappingLabelWithString:"Pfad anklicken, einfügen und mit Enter öffnen. Mit ⌘L direkt zur Adressleiste wechseln.")
         detail.font = .systemFont(ofSize:13); detail.textColor = .secondaryLabelColor; stack.addArrangedSubview(detail)
-        let description = NSTextField(wrappingLabelWithString:"FinderPath benötigt Bedienungshilfen, um Position und aktuellen Ordner des Finder-Fensters zu lesen und die Navigation auszuführen. Zusätzlich benötigt die App Automation für Finder, um dessen aktuellen Ordner eindeutig zu lesen und im bestehenden Fenster zu navigieren. Dateien werden nicht verändert. Die App arbeitet lokal, ohne Telemetrie.")
+        let description = NSTextField(wrappingLabelWithString:"FinderPath benötigt Bedienungshilfen, um Finder-Fenstern und nativen Dateiauswahldialogen zu folgen und dort die Pfadnavigation auszuführen. Zusätzlich benötigt die App Automation für Finder, um dessen aktuellen Ordner eindeutig zu lesen und im bestehenden Fenster zu navigieren. Dateien werden nicht verändert. Die App arbeitet lokal, ohne Telemetrie.")
         description.font = .systemFont(ofSize:12); stack.addArrangedSubview(description)
         let label = NSTextField(labelWithString:AXIsProcessTrusted() ? "✓ Zugriff erlaubt" : "Zugriff noch nicht erlaubt"); label.font = .systemFont(ofSize:12); permissionLabel = label; stack.addArrangedSubview(label)
         let button = NSButton(title:"Bedienungshilfen freigeben …",target:self,action:#selector(requestPermission)); button.bezelStyle = .rounded; stack.addArrangedSubview(button)
@@ -173,10 +184,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.monitor.refresh()
         }
     }
-    @objc private func togglePause() { monitor.paused.toggle(); rebuildMenu() }
+    @objc private func togglePause() { monitor.paused.toggle(); dialogs.paused = monitor.paused; rebuildMenu() }
     @objc private func toggleMenuBar(_ sender:NSButton) { UserDefaults.standard.set(sender.state == .on,forKey:"showMenuBar"); status.isVisible = sender.state == .on }
     @objc private func toggleShelf(_ sender:NSButton) { UserDefaults.standard.set(sender.state == .on,forKey:"forceShelf"); monitor.forceShelf = sender.state == .on; monitor.refresh() }
-    @objc private func toggleShortcut(_ sender:NSButton) { UserDefaults.standard.set(sender.state == .on,forKey:"shiftShortcut"); setShortcutEnabled(false); setShortcutEnabled(monitor.snapshot != nil) }
+    @objc private func toggleShortcut(_ sender:NSButton) { UserDefaults.standard.set(sender.state == .on,forKey:"shiftShortcut"); setShortcutEnabled(false); updateBar() }
     @objc private func toggleHistory(_ sender:NSButton) { UserDefaults.standard.set(sender.state == .on,forKey:"disableHistory"); if sender.state == .on { clearHistory() } }
     @objc private func clearHistory() { recents = []; bar.recents = []; UserDefaults.standard.removeObject(forKey:"recentPaths") }
     @objc private func toggleLogin(_ sender:NSButton) {
@@ -198,5 +209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let hotKeyHandler { RemoveEventHandler(hotKeyHandler) }
         if let clicksMonitor { NSEvent.removeMonitor(clicksMonitor) }
         monitor.paused = true
+        dialogs.paused = true
     }
 }

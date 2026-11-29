@@ -18,13 +18,15 @@ FinderPath läuft ohne Dock-Symbol. Im aktiven Finder-Fenster ersetzt es die Fl�
 - Breadcrumb anklicken: zum betreffenden Vorfahren navigieren. Rechtsklick: Pfad kopieren, Unterordner oder Terminal öffnen.
 - Uhrsymbol: aktuelle Adresse kopieren oder zuletzt besuchte Verzeichnisse aufrufen.
 
+In nativen **Dateiauswahldialogen** – etwa beim Datei-Upload im Browser – gibt es ebenfalls ein Eingabefeld, links neben „Abbrechen“ und „Öffnen“. Dort lassen sich vollständige Ordner- oder Dateipfade, `~/…` und lokale `file://`-Adressen eingeben. Die endgültige Auswahl wird weiterhin über „Öffnen“ bestätigt. Der Dialog stellt keinen verlässlichen vollständigen aktuellen Ordnerpfad bereit; das Feld beginnt deshalb leer und unterstützt dort keine relativen Pfade. Eigene Dateiauswahl-Oberflächen von Apps und Speicherdialoge werden nicht erkannt. Bei fehlender sicherer Fläche bleibt die Leiste verborgen.
+
 Unterstützt sind absolute und relative Unix-Pfade, `~`, Leerzeichen, Unicode, lokale `file://`-URLs sowie `/Volumes`-, iCloud- und eingebundene Netzwerkpfade. Ein Dateipfad öffnet den übergeordneten Ordner und markiert die Datei. Pfade können in einfache oder doppelte Anführungszeichen eingeschlossen sein. Shell-Backslash-Escapes werden nicht automatisch verändert. Relative Pfade beziehen sich auf den aktuellen Ordner; an virtuellen Orten wie „Zuletzt benutzt“ auf den Benutzerordner.
 
 `smb://server/freigabe` wird ausdrücklich an macOS übergeben. Dafür kann ein Verbindungs-/Anmeldedialog erscheinen. Das Einhängen neuer Freigaben ist eine macOS-Funktion und keine garantierte Navigation im bisherigen Fenster. URLs mit eingebettetem Benutzer/Passwort werden abgewiesen.
 
 ## Berechtigungen
 
-**Bedienungshilfen**: Position, Größe, Fokus und Tab-/Fensterwechsel im Finder erkennen. FinderPath erhält diese Berechtigung separat von Terminal oder anderen Werkzeugen.
+**Bedienungshilfen**: Position, Größe, Fokus und Tab-/Fensterwechsel im Finder sowie native Dateiauswahldialoge der aktiven App erkennen und bedienen. FinderPath erhält diese Berechtigung separat von Terminal oder anderen Werkzeugen.
 
 **Automation → Finder**: aktuellen Ordner eindeutig lesen und das Ziel eines konkreten Finder-Fensters setzen. Auf dem geprüften macOS 26.6.2 liefert Finder kein `AXDocument`; seine nativen Breadcrumbs enthalten zudem die ausgewählte Datei. Der Pfad wird deshalb nicht aus Titeln geraten. Die App erklärt beide Freigaben in ihren Einstellungen. Falls Automation abgewiesen wurde: „Finder-Zugriff erlauben …“ drücken und gegebenenfalls unter Systemeinstellungen → Datenschutz & Sicherheit → Automation korrigieren.
 

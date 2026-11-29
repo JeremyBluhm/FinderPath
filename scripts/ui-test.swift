@@ -10,9 +10,10 @@ func find(_ e:AXUIElement,depth:Int = 0,where matches:(AXUIElement)->Bool) -> AX
     for c in children(e) { if let found=find(c,depth:depth+1,where:matches) {return found} };return nil
 }
 var fixtureFailureCleanup:()->Void = {}
+var fixtureFailureDiagnostics:()->Void = {}
 func wait(_ name:String,seconds:Double = 3,_ test:()->Bool) {
     let end=Date().addingTimeInterval(seconds)
-    while !test() { if Date()>end { fputs("FAIL: \(name); frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")\n",stderr);fixtureFailureCleanup();exit(1) };RunLoop.current.run(until:Date().addingTimeInterval(0.04)) }
+    while !test() { if Date()>end { fputs("FAIL: \(name); frontmost=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")\n",stderr);fixtureFailureDiagnostics();fixtureFailureCleanup();exit(1) };RunLoop.current.run(until:Date().addingTimeInterval(0.04)) }
     print("PASS: \(name)")
 }
 func key(_ code:CGKeyCode,flags:CGEventFlags = [],pid:pid_t? = nil) {
@@ -51,6 +52,13 @@ func editor()->AXUIElement? {
     for window in attribute(appAX,kAXWindowsAttribute) as? [AXUIElement] ?? [] {
         if let field=find(window,where:{attribute($0,kAXRoleAttribute) as? String == kAXTextFieldRole}) {return field}
     };return nil
+}
+fixtureFailureDiagnostics = {
+    let focused=attribute(finderAX,kAXFocusedWindowAttribute).map{$0 as! AXUIElement}
+    print("FOCUSED FIXTURE:",focused.flatMap{attribute($0,kAXTitleAttribute) as? String} == fixture.lastPathComponent)
+    print("BAR WINDOWS:",(attribute(appAX,kAXWindowsAttribute) as? [AXUIElement] ?? []).count)
+    if let field=editor(){print("EDITOR VALUE:",attribute(field,kAXValueAttribute) as Any);print("EDITOR SELECTION:",attribute(field,kAXSelectedTextAttribute) as Any)}
+    print("EXPECTED FIXTURE:",fixture.path)
 }
 func begin(){
     // WindowServer animations and the asynchronous Finder URL query must settle first.

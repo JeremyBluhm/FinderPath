@@ -109,7 +109,12 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
     func update(_ value: FinderSnapshot?) {
         guard let value else { hide(); return }
-        if let old = snapshot, !CFEqual(old.window, value.window) { endEditing() }
+        if let old = snapshot {
+            let changed = old.dialog != nil || value.dialog != nil
+                ? old.windowID != value.windowID || old.dialog?.hostPID != value.dialog?.hostPID
+                : !CFEqual(old.window,value.window)
+            if changed { endEditing() }
+        }
         snapshot = value
         let frame = appKitFrame(value.anchor)
         if panel.frame != frame { panel.setFrame(frame, display: true); if editing { hideSuggestions() } }
@@ -153,7 +158,7 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
     private func rebuildCrumbs() {
         for view in crumbs.arrangedSubviews { crumbs.removeArrangedSubview(view); view.removeFromSuperview() }
         if let virtualTitle {
-            let label = NSTextField(labelWithString:virtualTitle+"  ·  Pfad eingeben")
+            let label = NSTextField(labelWithString:snapshot?.dialog != nil ? virtualTitle : virtualTitle+"  ·  Pfad eingeben")
             label.font = .systemFont(ofSize:12); label.textColor = .secondaryLabelColor
             crumbs.addArrangedSubview(label); return
         }
@@ -183,6 +188,7 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
     }
     func beginEditing() {
         guard let snapshot else { return }
+        if snapshot.dialog != nil && !snapshot.isTargetActive { return }
         suggestions = []; table.reloadData(); hideSuggestions()
         editing = true; crumbs.isHidden = true; field.isHidden = false; field.stringValue = snapshot.virtualTitle == nil ? snapshot.url.path : ""
         field.placeholderString = "Pfad eingeben …"
@@ -199,6 +205,13 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
         field.isHidden = true; crumbs.isHidden = false; suggestions = []; table.reloadData(); hideSuggestions()
         if hadKeyFocus {
             panel.makeFirstResponder(nil); panel.resignKey()
+            if snapshot?.dialog != nil { panel.orderOut(nil) }
+            if let target = snapshot?.dialog,
+               NSWorkspace.shared.frontmostApplication?.processIdentifier == target.hostPID,
+               let host = NSRunningApplication(processIdentifier:target.hostPID) {
+                if #available(macOS 14.0,*) { NSApp.yieldActivation(to:host); _ = host.activate(from:.current,options:[]) }
+                else { _ = host.activate(options:[]) }
+            }
             // AppKit returns key focus to Finder. Raising a saved AX object here
             // can switch tabs/windows if Finder replaced that object meanwhile.
         }
@@ -207,7 +220,7 @@ final class AddressBar: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NS
     func hide() { endEditing(); panel.orderOut(nil); snapshot = nil }
     func windowDidResignKey(_ notification: Notification) { if editing { endEditing() } }
     func showError(_ message: String) {
-        guard snapshot != nil, panel.isVisible, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" else { return }
+        guard let snapshot, snapshot.isTargetActive, panel.isVisible || snapshot.dialog != nil else { return }
         if !editing { beginEditing() }
         suggestions = []; table.reloadData(); scroll.isHidden = true; errorLabel.isHidden = false
         errorLabel.stringValue = message; errorLabel.toolTip = message

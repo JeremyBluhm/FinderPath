@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add a path field to native Open panels, including browser upload choosers. Place it in verified free space beside the confirmation controls and keep the final file selection manual.
+- Detect chooser windows separately from Finder and validate their stable window identity during navigation. Accept full paths, tilde paths and local file URLs without inventing a current-directory URL.
+- Add a native chooser regression harness for folder navigation, file selection, errors and dismissal.
+
 ## 1.0.1 — 2026-11-27
 
 - Center the native path field using its intrinsic height. Center completion icons and labels with Auto Layout and explicit row sizing, preventing clipped text on macOS 26.

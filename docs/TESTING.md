@@ -1,6 +1,18 @@
 # Tatsächlich ausgeführte Prüfungen
 
-Stand: 27. November 2026. Lokales macOS 26.6.2 (25G83), Apple Silicon, Swift 6.3.1. Keine Aussage über ungetestete Macs oder einen Vergleich mit FinderCue.
+Stand: 29. November 2026. Lokales macOS 26.6.2 (25G83), Apple Silicon, Swift 6.3.1. Keine Aussage über ungetestete Macs oder einen Vergleich mit FinderCue.
+
+## Ergänzung: native Dateiauswahl (29. November)
+
+- `swift scripts/dialog-test.swift` vollständig bestanden: eigenes NSOpenPanel, ⌘L, Ordner mit Unicode/Leerzeichen, Datei-URL mit markierter Datei, ungültiger Pfad mit Fehlermeldung, Escape und Ausblenden nach dem Schließen. Der Dialog blieb nach erfolgreicher Navigation geöffnet; keine Auswahl wurde automatisch bestätigt.
+- Die tatsächliche Panel-Geometrie wurde mit den AX-Rechtecken von „Abbrechen“ und „Öffnen“ verglichen: gleiche Aktionszeile, keine Überdeckung. Eine lokale Aufnahme des Chrome-Aktionsbereichs wurde visuell geprüft.
+- Google Chrome mit eigener lokaler Upload-Testseite tatsächlich geprüft: Ordnerwechsel über FinderPath, danach exakte Auswahl einer selbst erzeugten Testdatei. Die native „Öffnen“-Taste blieb unbetätigt. Die Testseite hat keinen Upload-Endpunkt und überträgt keine Dateien.
+- `swift test`: 5 Fälle, 0 Fehler. Der vollständige bestehende `ui-test.swift` bestand mit der installierten neuen Version: Pfadmarkierung, Kopieren/Einfügen, Unicode, relative Navigation, Dateimarkierung, Tastatur-/Mausvervollständigung, Breadcrumbs, Escape und Fehlermeldung. Nur das eigene Finder-Testfenster wurde geschlossen.
+- Zwischentests scheiterten zunächst. Die erste Dialog-Teststeuerung blockierte selbst die Main Queue ihrer Test-App und damit die Verarbeitung der zu prüfenden Tastatureingaben; der Controller läuft jetzt auf einem Hintergrundthread mit gezielten Main-Queue-Zugriffen. Weitere Prüfungen zeigten, dass an den Host-PID gesendete Tasten die XPC-Eingabe des Dateidialogs nicht erreichen. Die finale Implementierung verwendet den System-Eingabeweg nach Prüfung des aktiven Zielkontexts und verifiziert den übernommenen Text vor dem Bestätigen des Unterdialogs.
+- Das temporäre GoToWindow-Sheet wird separat berücksichtigt. AX-Proxies werden frisch aufgelöst und gegen die konkrete WindowServer-ID geprüft. Eine begrenzte Nachprüfung fängt verzögert erscheinende Dialoge ab. Der Geometrie-Timer läuft ausschließlich während eines erkannten geöffneten Dateidialogs.
+- Auch beim Finder-Test gab es erfolglose Zwischenläufe zu Beginn der Fensterausrichtung bzw. Pfadmarkierung. Zum Vergleich wurde die unveränderte Version aus HEAD separat gebaut und geprüft; danach bestand der vollständige Test auch mit der neuen installierten Version unter einem frischen physischen Fixture-Pfad. Die Zwischenläufe werden nicht als erfolgreiche Prüfungen gezählt.
+
+Nicht praktisch geprüft: Safari, Firefox, andere macOS-Versionen, benutzerdefinierte Picker und eine vollständige Matrix von Filter-/Mehrfachauswahl-Konfigurationen. Save-Panels werden nicht unterstützt. Die Dateidialoge veröffentlichen keinen verlässlichen aktuellen vollständigen Ordnerpfad; entsprechend beginnt die Eingabe leer und nimmt vollständige Pfade, Tilde-Pfade und lokale Datei-URLs an.
 
 ## Erfolgreich beobachtet
 
